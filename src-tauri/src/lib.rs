@@ -7,20 +7,12 @@ use tauri::{
 #[cfg(desktop)]
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-#[cfg(target_os = "macos")]
-fn main_window_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space)
-}
-
-#[cfg(all(desktop, not(target_os = "macos")))]
-fn main_window_shortcut() -> Shortcut {
-    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::Space)
-}
-
 #[tauri::command]
 fn greet(name: &str) -> String {
     format!("Hello, {}! You've been greeted from Rust!", name)
 }
+
+// keeping these just in case if users prefer the other route
 
 fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -45,26 +37,30 @@ fn toggle_main_window(app: &AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .setup(|app| {
             #[cfg(desktop)]
             {
-                let shortcut = main_window_shortcut();
+                let ctrl_n_shortcut = Shortcut::new(Some(Modifiers::CONTROL), Code::Enter);
 
                 app.handle().plugin(
-                    tauri_plugin_global_shortcut::Builder::new()
-                        .with_handler(move |app, pressed_shortcut, event| {
-                            if event.state() == ShortcutState::Pressed
-                                && pressed_shortcut == &shortcut
-                            {
-                                show_main_window(app);
+                    tauri_plugin_global_shortcut::Builder::new().with_handler(move |_app, shortcut, event| {
+                        println!("{:?}", shortcut);
+                        if shortcut == &ctrl_n_shortcut {
+                            match event.state() {
+                              ShortcutState::Pressed => {
+                                println!("Ctrl-N Pressed!");
+                              }
+                              ShortcutState::Released => {
+                                println!("Ctrl-N Released!");
+                              }
                             }
-                        })
-                        .build(),
+                        }
+                    })
+                    .build(),
                 )?;
 
-                if let Err(error) = app.global_shortcut().register(shortcut) {
-                    eprintln!("failed to register global shortcut: {error}");
-                }
+                app.global_shortcut().register(ctrl_n_shortcut)?;
             }
 
             let open_i = MenuItem::with_id(app, "open", "Open", true, None::<&str>)?;
